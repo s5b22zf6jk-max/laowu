@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎄 猜歌名 · 圣诞联欢会</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: #eee; min-height: 100vh; padding: 14px 20px;
+    overflow-x: hidden;
+  }
+  .hidden { display: none !important; }
+  h1 { text-align: center; font-size: 1.8em; margin-bottom: 18px; color: #ffd700; text-shadow: 0 0 10px rgba(255,215,0,.5); }
+  #setup { max-width: 620px; margin: 0 auto; background: rgba(255,255,255,.06); border-radius: 16px; padding: 24px; border: 1px solid rgba(255,255,255,.12); }
+  .row { margin-bottom: 14px; }
+  label { display: block; font-size: .95em; margin-bottom: 8px; color: #aac; }
+  select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.3); color: #eee; font-size: 1em; }
+  .team-names { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .team-names input { padding: 9px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.3); color: #eee; width: 100%; }
+  .btn { display: inline-block; padding: 13px 22px; border: none; border-radius: 10px; font-size: 1em; font-weight: 700; cursor: pointer; transition: .2s; }
+  .btn-primary { background: linear-gradient(135deg, #e94560, #c23152); color: #fff; width: 100%; }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(233,69,96,.4); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+
+  #game { max-width: 1400px; margin: 0 auto; height: calc(100vh - 28px); display: flex; flex-direction: column; }
+  .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-shrink: 0; }
+  .progress { font-size: 1.5em; font-weight: 800; color: #ffd700; }
+  .status-badge { padding: 8px 22px; border-radius: 24px; font-size: 1em; font-weight: 700; }
+  .status-wait { background: #444; color: #ccc; }
+  .status-playing { background: #2a6f97; color: #fff; }
+  .status-muffled { background: #e94560; color: #fff; animation: pulse 1s infinite; }
+  .status-reveal { background: #2d6a4f; color: #fff; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .6; } }
+
+  .game-main { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; min-height: 0; }
+  .left-col, .right-col { display: flex; flex-direction: column; min-height: 0; }
+  .panel { background: rgba(255,255,255,.06); border-radius: 14px; padding: 16px; border: 1px solid rgba(255,255,255,.1); }
+  .controls-panel { flex-shrink: 0; margin-bottom: 12px; }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .controls .btn { width: 100%; padding: 14px 12px; font-size: 1em; }
+  .btn-blue { background: linear-gradient(135deg, #2a6f97, #1e4f6e); color: #fff; }
+  .btn-orange { background: linear-gradient(135deg, #f4a261, #e76f51); color: #fff; }
+  .btn-green { background: linear-gradient(135deg, #2d6a4f, #1b4332); color: #fff; }
+  .btn-gray { background: #444; color: #ccc; }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .audio-status { text-align: center; font-size: .9em; color: #889; margin-top: 10px; }
+
+  .answer-box { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; border-radius: 14px; background: rgba(45,106,79,.22); border: 1px solid #2d6a4f; color: #95d5b2; text-align: center; overflow: hidden; }
+  .answer-box.hide { display: none; }
+  .answer-box img { max-width: 100%; max-height: 60%; border-radius: 12px; border: 2px solid rgba(255,255,255,.25); object-fit: contain; margin-bottom: 12px; }
+  .answer-text { font-size: 1.6em; font-weight: 800; line-height: 1.3; }
+
+  .scoreboard-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .scoreboard-title { font-size: 1.1em; color: #aac; margin-bottom: 10px; font-weight: 700; }
+  .scoreboard { flex: 1; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding-right: 2px; }
+  .team-row { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.05); padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.08); flex-shrink: 0; }
+  .team-name { flex: 1; font-weight: 700; font-size: 1.05em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .team-score { font-size: 1.5em; font-weight: 800; color: #ffd700; min-width: 56px; text-align: center; }
+  .btn-plus { background: linear-gradient(135deg, #f4a261, #e76f51); color: #fff; padding: 10px 20px; border-radius: 10px; border: none; font-weight: 800; font-size: 1em; cursor: pointer; transition: .15s; white-space: nowrap; }
+  .btn-plus:hover:not(:disabled) { transform: scale(1.06); }
+  .btn-plus:disabled { opacity: .25; cursor: not-allowed; }
+  .team-row.answered { border-color: #2d6a4f; background: rgba(45,106,79,.15); }
+
+  .bottom-bar { flex-shrink: 0; text-align: center; margin-top: 10px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+  @media (max-aspect-ratio: 1/1), (max-width: 900px) {
+    #game { height: auto; }
+    .game-main { grid-template-columns: 1fr; }
+    .answer-box { min-height: 220px; }
+    .scoreboard { overflow-y: visible; }
+    .controls { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 10px; }
+    h1 { font-size: 1.4em; }
+    .team-names { grid-template-columns: 1fr; }
+    .controls { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="setup">
+  <h1>🎄 猜歌名 · 圣诞联欢会</h1>
+  <div class="row">
+    <label>小组数量（2–10组）</label>
+    <select id="teamCount">
+      <option value="2">2 组</option>
+      <option value="3">3 组</option>
+      <option value="4">4 组</option>
+      <option value="5">5 组</option>
+      <option value="6">6 组</option>
+      <option value="7">7 组</option>
+      <option value="8">8 组</option>
+      <option value="9">9 组</option>
+      <option value="10">10 组</option>
+    </select>
+  </div>
+  <div class="row">
+    <label>小组名称（可自定义）</label>
+    <div class="team-names" id="teamNames"></div>
+  </div>
+  <button class="btn btn-primary" id="startBtn">开始游戏 🎵</button>
+  <p id="loadInfo" style="text-align:center; color:#889; font-size:.85em; margin-top:12px;">正在加载歌单…</p>
+  <p id="loadTip" style="text-align:center; color:#e94560; font-size:.85em; margin-top:4px;"></p>
+</div>
+
+<div id="game" class="hidden">
+  <div class="game-header">
+    <div class="progress">第 <span id="curIdx">1</span> / <span id="totalCount">0</span> 题</div>
+    <div class="status-badge status-wait" id="statusBadge">等待开始</div>
+  </div>
+
+  <div class="game-main">
+    <div class="left-col">
+      <div class="panel controls-panel">
+        <div class="controls">
+          <button class="btn btn-blue" id="playBtn">▶ 播放歌曲</button>
+          <button class="btn btn-orange" id="muffleBtn" disabled>🔉 声音虚化</button>
+          <button class="btn btn-green" id="revealBtn" disabled>👁 公布答案</button>
+          <button class="btn btn-gray" id="nextBtn" disabled>下一题 →</button>
+        </div>
+        <div class="audio-status" id="audioStatus">准备就绪</div>
+      </div>
+      <div class="answer-box hide" id="answerBox"></div>
+    </div>
+
+    <div class="right-col">
+      <div class="panel scoreboard-panel">
+        <div class="scoreboard-title">🏅 计分板（猜中随时可点 +1）</div>
+        <div class="scoreboard" id="scoreboard"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="btn btn-gray" id="finishBtn" style="padding:8px 20px; font-size:.85em;">🏁 结束并结算</button>
+    <button class="btn btn-gray" id="resetBtn" style="padding:8px 20px; font-size:.85em;">重置游戏</button>
+  </div>
+</div>
+
+<script>
+let SONGS = [];
+
+async function loadSongs() {
+  try {
+    const res = await fetch('songs.json?t=' + Date.now());
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    SONGS = await res.json();
+    if (!Array.isArray(SONGS)) throw new Error('songs.json 不是数组');
+    document.getElementById('loadInfo').textContent = `已加载 ${SONGS.length} 首歌`;
+    document.getElementById('loadTip').textContent = '';
+  } catch (e) {
+    console.error(e);
+    document.getElementById('loadTip').textContent = '⚠️ songs.json 加载失败，请检查文件路径和格式';
+  }
+}
+
+const state = { teams: [], curIdx: 0, phase: 'wait', answered: false, muffled: false };
+let audioCtx = null, currentSource = null, currentFilter = null, currentAudio = null;
+
+const $ = id => document.getElementById(id);
+const setupDiv = $('setup');
+const gameDiv = $('game');
+
+function renderTeamInputs() {
+  const count = parseInt($('teamCount').value, 10);
+  const container = $('teamNames');
+  container.innerHTML = '';
+  for (let i = 0; i < count; i++) {
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.placeholder = `第 ${i + 1} 组`;
+    inp.value = `第 ${i + 1} 组`;
+    inp.dataset.idx = i;
+    container.appendChild(inp);
+  }
+}
+$('teamCount').addEventListener('change', renderTeamInputs);
+renderTeamInputs();
+
+$('startBtn').addEventListener('click', () => {
+  if (!Array.isArray(SONGS) || SONGS.length === 0) {
+    alert('歌单为空或还没加载成功，请先检查 songs.json');
+    return;
+  }
+  const inputs = $('teamNames').querySelectorAll('input');
+  state.teams = Array.from(inputs).map(inp => ({
+    name: inp.value.trim() || inp.placeholder,
+    score: 0,
+  }));
+  state.curIdx = 0;
+  state.phase = 'wait';
+  state.answered = false;
+  setupDiv.classList.add('hidden');
+  gameDiv.classList.remove('hidden');
+  renderScoreboard();
+  loadQuestion();
+});
+
+const audioStatus = $('audioStatus');
+const statusBadge = $('statusBadge');
+const answerBox = $('answerBox');
+
+function loadQuestion() {
+  const song = SONGS[state.curIdx];
+  if (!song) return;
+  state.phase = 'wait';
+  state.answered = false;
+  state.muffled = false;
+  answerBox.classList.add('hide');
+  answerBox.innerHTML = '';
+  $('curIdx').textContent = state.curIdx + 1;
+  $('totalCount').textContent = SONGS.length;
+  setStatus('等待开始', 'status-wait');
+  audioStatus.textContent = '准备就绪';
+  $('playBtn').disabled = false;
+  $('playBtn').textContent = '▶ 播放歌曲';
+  $('muffleBtn').disabled = true;
+  $('muffleBtn').textContent = '🔉 声音虚化';
+  $('revealBtn').disabled = true;
+  $('nextBtn').disabled = true;
+  renderScoreboard();
+}
+
+function setStatus(text, cls) {
+  statusBadge.textContent = text;
+  statusBadge.className = 'status-badge ' + cls;
+}
+
+$('playBtn').addEventListener('click', () => {
+  const song = SONGS[state.curIdx];
+  if (!song) return;
+  stopAudio();
+  state.phase = 'playing';
+  state.muffled = false;
+  setStatus('🎵 播放中（原音）', 'status-playing');
+  audioStatus.textContent = '🎵 正常音量播放中，需要提示时点「声音虚化」';
+  $('playBtn').disabled = true;
+  $('muffleBtn').disabled = false;
+  $('revealBtn').disabled = false;
+  renderScoreboard();
+
+  playAudio(song.audio, false, () => {
+    if (state.phase !== 'reveal') {
+      state.phase = 'wait';
+      setStatus('歌曲播完', 'status-wait');
+      audioStatus.textContent = '播放结束 — 若无人答对请点「公布答案」';
+      $('muffleBtn').disabled = true;
+      renderScoreboard();
+    }
+  });
+});
+
+$('muffleBtn').addEventListener('click', () => {
+  if (state.phase !== 'playing' && state.phase !== 'wait') return;
+  if (!currentFilter) return;
+
+  state.muffled = !state.muffled;
+  if (state.muffled) {
+    currentFilter.frequency.setTargetAtTime(700, audioCtx.currentTime, 0.05);
+    $('muffleBtn').textContent = '🔊 恢复原音';
+    setStatus('🤔 猜歌中（声音虚化）', 'status-muffled');
+    audioStatus.textContent = '🎧 声音已虚化，猜中请点右侧对应小组「+1 答对」';
+  } else {
+    currentFilter.frequency.setTargetAtTime(20000, audioCtx.currentTime, 0.05);
+    $('muffleBtn').textContent = '🔉 声音虚化';
+    setStatus('🎵 播放中（原音）', 'status-playing');
+    audioStatus.textContent = '已恢复正常音量';
+  }
+  renderScoreboard();
+});
+
+$('revealBtn').addEventListener('click', () => {
+  if (state.phase === 'reveal') return;
+  stopAudio();
+  state.phase = 'reveal';
+  const song = SONGS[state.curIdx];
+  setStatus('已公布答案', 'status-reveal');
+  answerBox.innerHTML = `${song.meme ? `<img src="${song.meme}" alt="梗图">` : ''}<div class="answer-text">🎵 答案：${song.answer}</div>`;
+  answerBox.classList.remove('hide');
+  audioStatus.textContent = '答案已公布，点击「下一题」继续';
+  $('muffleBtn').disabled = true;
+  $('revealBtn').disabled = true;
+  $('nextBtn').disabled = false;
+  renderScoreboard();
+});
+
+$('nextBtn').addEventListener('click', () => {
+  stopAudio();
+  state.curIdx++;
+  if (state.curIdx >= SONGS.length) {
+    showFinalResult();
+    return;
+  }
+  loadQuestion();
+});
+
+$('finishBtn').addEventListener('click', () => {
+  if (!confirm('确定要提前结束游戏并查看最终排名吗？')) return;
+  showFinalResult();
+});
+
+$('resetBtn').addEventListener('click', () => {
+  if (!confirm('确定要重置游戏吗？所有分数会清零。')) return;
+  stopAudio();
+  gameDiv.classList.add('hidden');
+  setupDiv.classList.remove('hidden');
+  renderTeamInputs();
+});
+
+function renderScoreboard() {
+  const container = $('scoreboard');
+  container.innerHTML = '';
+  const canScore = (state.phase === 'playing' || state.phase === 'wait') && !state.answered;
+  state.teams.forEach((team) => {
+    const row = document.createElement('div');
+    row.className = 'team-row' + (state.answered ? ' answered' : '');
+    const name = document.createElement('div');
+    name.className = 'team-name';
+    name.textContent = team.name;
+    const score = document.createElement('div');
+    score.className = 'team-score';
+    score.textContent = team.score;
+    const btn = document.createElement('button');
+    btn.className = 'btn-plus';
+    btn.textContent = '+1 答对';
+    btn.disabled = !canScore;
+
+    btn.addEventListener('click', () => {
+      if (!canScore) return;
+      team.score += 1;
+      state.answered = true;
+      stopAudio();
+      state.phase = 'reveal';
+      setStatus('🎉 有人答对！', 'status-reveal');
+      const song = SONGS[state.curIdx];
+      answerBox.innerHTML = `${song.meme ? `<img src="${song.meme}" alt="梗图">` : ''}<div class="answer-text">🎉 ${team.name} 答对！答案：${song.answer}</div>`;
+      answerBox.classList.remove('hide');
+      audioStatus.textContent = '点击「下一题」继续';
+      $('muffleBtn').disabled = true;
+      $('revealBtn').disabled = true;
+      $('nextBtn').disabled = false;
+      renderScoreboard();
+    });
+
+    row.appendChild(name);
+    row.appendChild(score);
+    row.appendChild(btn);
+    container.appendChild(row);
+  });
+}
+
+function stopAudio() {
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+  if (currentSource) { try { currentSource.disconnect(); } catch (e) {} currentSource = null; }
+  if (currentFilter) { try { currentFilter.disconnect(); } catch (e) {} currentFilter = null; }
+}
+
+function playAudio(url, startMuffled, onEnded) {
+  stopAudio();
+  const audio = new Audio(url);
+  audio.crossOrigin = 'anonymous';
+  currentAudio = audio;
+
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const source = audioCtx.createMediaElementSource(audio);
+    currentSource = source;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = startMuffled ? 700 : 20000;
+    filter.Q.value = 0.7;
+    source.connect(filter);
+    filter.connect(audioCtx.destination);
+    currentFilter = filter;
+  } catch (e) {
+    console.warn('Web Audio 失败，降级播放:', e);
+    if (startMuffled) audio.volume = 0.25;
+  }
+
+  audio.addEventListener('ended', () => { if (onEnded) onEnded(); });
+  audio.play().catch(err => {
+    alert('音频播放失败：' + url + '\n请检查路径是否正确。');
+    console.error(err);
+  });
+}
+
+function showFinalResult() {
+  stopAudio();
+  const sorted = [...state.teams].sort((a, b) => b.score - a.score);
+  let html = '<h2 style="color:#ffd700; margin-bottom:16px;">🏆 最终排名</h2>';
+  sorted.forEach((t, i) => {
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`;
+    html += `<div style="font-size:1.2em; margin:8px 0;">${medal} ${t.name} — <strong style="color:#ffd700;">${t.score} 分</strong></div>`;
+  });
+  html += '<br><button class="btn btn-gray" onclick="location.reload()" style="padding:10px 24px;">重新开始</button>';
+  gameDiv.innerHTML = `<div class="panel" style="text-align:center;">${html}</div>`;
+}
+
+loadSongs();
+</script>
+</body>
+</html>
